@@ -1074,6 +1074,91 @@ classdef CRunData < handle & CConstants
             
         end % DisplayImCubeImage
         
+        function [hfig, hax, sHistData] = DisplayImCubeHistogram(S, varargin)
+            % [hfig, him, Im] = DisplayImCubeHistogram(S)
+            % [hfig, him, Im] = DisplayImCubeHistogram(S, imnum)
+            % 
+            % raw camera images, adjusted for photometry and dark
+            % these are the images from rundir/*.fits.gz
+            %
+            % display histograms of all, or list of ImCube(list_imnum)
+            % 
+            % Options:
+            %   CheckOption('list_imnum', [], varargin{:});
+            %   CheckOption('xlim', 1e-9*[-1 1]);
+            %   CheckOption('hfig', []);
+            %
+            % and varargin passed to ImageCube
+            
+            imnumlist = CheckOption('list_imnum', [], varargin{:});
+            xlim = CheckOption('xlim', 1e-9*[-1 1], varargin{:});
+            hfig = CheckOption('hfig', [], varargin{:});
+            
+            if isempty(S.ImCube),
+                S.ReadImageCube;
+                if isempty(S.ImCube),
+                    % no image data?
+                    error('DisplayImCubeHistogram: no image data.');
+                end
+            end
+            
+            % make image cube
+            imcube = shiftdim(S.ImCube,2);
+            [Nsl, nr, nc] = size(imcube);
+            if isempty(imnumlist),
+                imnumlist = 1:Nsl;
+            end
+            imcube = imcube(imnumlist,:,:);
+
+            % display all the histograms as tiles
+            % determine layout dimensions
+            nImages = length(imnumlist);
+            nCols = ceil(sqrt(nImages));
+            nRows = ceil(nImages / nCols);
+
+            % create or clear figure
+            if isempty(hfig)
+                hfig = figure;
+            else
+                figure(hfig);
+                clf(hfig);
+            end
+
+            % create tiled layout with space for super title
+            tlo = tiledlayout(nRows, nCols, 'TileSpacing', 'compact', 'Padding', 'loose');
+
+            % create histogram for each image
+            hax = zeros(nRows, nCols);
+            for ii = 1:nImages
+                hax(ii) = nexttile;
+                Im = squeeze(imcube(ii, :, :));
+                h = histogram(Im(:));
+
+                % calculate histogram centroid
+                binCenters = (h.BinEdges(1:end-1) + h.BinEdges(2:end)) / 2;
+                centroid = sum(binCenters .* h.Values) / sum(h.Values);
+
+                title(sprintf('Im #%d, Cent: %.2e', imnumlist(ii), centroid));
+                xlabel('Intensity');
+                ylabel('Counts');
+                set(gca,'xlim', xlim);
+                grid on;
+
+                % manually extract needed properties into struct
+                histData(ii).BinEdges = h.BinEdges;
+                histData(ii).Values = h.Values;
+                histData(ii).BinCenters = binCenters;
+                histData(ii).Centroid = centroid;
+                histData(ii).ImageNum = imnumlist(ii);
+
+            end
+            
+            % add super title
+            [~, rlabel] = fileparts(S.Rundir_pn);
+            title(tlo, pwd2titlestr(sprintf('%s, Iter %d', rlabel, S.iter)), 'Fontsize', 18, 'Color', 'r', 'FontWeight', 'bold');
+
+        end % DisplayImCubeHistogram
+                
         function [hfig, hax, x, y] = DisplaySingleImage(S, Im, varargin)
             % S.DisplaySingleImage(Im, options)
             %
@@ -1783,6 +1868,7 @@ classdef CRunData < handle & CConstants
             bLog = CheckOption('blog', true, varargin{:});
             xlim = CheckOption('xlim', S.XlimDefault, varargin{:});
             ylim = CheckOption('ylim', S.YlimDefault, varargin{:});
+            clim = CheckOption('clim', 'auto', varargin{:}); % auto or log10([min max]) e.g. [-9 -6]
             
             [x, y] = CreateGrid(S.ProbeModel{1,1}, 1./S.ppl0);                        
             
@@ -1819,10 +1905,11 @@ classdef CRunData < handle & CConstants
             end
             % match clim for all images
             climall = get(ha,'clim');
-            if bLog, climmin = -9; else, climmin = 0; end
-            clim = [climmin max([climall{:}])];
+            if isequal(clim, 'auto')
+                if bLog, climmin = -9; else, climmin = 0; end
+                clim = [climmin max([climall{:}])];
+            end
             set(ha,'clim',clim)
-
             
             % probe model is complex, take abs
             for ip = 1:S.Nppair,
@@ -2527,6 +2614,7 @@ classdef CRunData < handle & CConstants
             Nplr = 2;
             if isa(hfig,'matlab.ui.Figure'),
                 figure(hfig)
+                delete(hfig.Children);
             else
                 hfig = figure;
                 dx = 500; dy = 500;
@@ -2619,7 +2707,7 @@ classdef CRunData < handle & CConstants
             FigureTitle([sRI ', CE = |dE_m''dE_t|/\surd{<dE_t.dE_t><dE_m.dE_m>}'], 'FontSize', 18);
 
             % colormap of phase plots
-            cb_amp = colorbar(ha(1,3));
+            cb_amp = colorbar(ha(1,end));
             colorbartitle(cb_amp, 'log Amp')
             for iwv= 1:S.NofW
                 colormap(ha(2,iwv), hsv);
@@ -2632,7 +2720,7 @@ classdef CRunData < handle & CConstants
             % htitle_pha.Position = ptmp;
             % htitle_pha.HorizontalAlignment = 'center';
 
-            cb_pha = colorbar(ha(2,3));
+            cb_pha = colorbar(ha(2,end));
             colorbartitle(cb_pha, 'Phase (\pi rad)')
 
         end % DisplayCEfields
@@ -2741,6 +2829,7 @@ classdef CRunData < handle & CConstants
             %
             % CheckOption('climdelta', [], varargin{:});
             % CheckOption('hfig', [], varargin{:});
+            % CheckOption('supertitle', '', varargin{:}); % overall title for the tiled figure
             
             if nargin < 2, dmvref = []; end
             
@@ -2765,9 +2854,10 @@ classdef CRunData < handle & CConstants
             climDelta = CheckOption('climdelta', [], varargin{:});
             hfig = CheckOption('hfig', [], varargin{:});
             applyorientation = CheckOption('applyorientation', {}, varargin{:}); % {string per DMvcube}
+            supertitle_str = CheckOption('supertitle', '', varargin{:}); % overall title for the figure
             
             
-            % extract the DV v to plot
+            % extract the DM v to plot
             for idm = 1:S.Ndm,
                 DMvtmp = squeeze(S.DMvCube{idm}(:,:,1));
                 rmsDMv(idm) = rms(DMvtmp(DMvtmp>0));
@@ -2830,41 +2920,49 @@ classdef CRunData < handle & CConstants
                 end % if isa(dmvref
                 
             end % if ~isempty(dmvref)
-                    
+
+            % Determine figure layout:
+            % Nr = 1 if no reference (single row of DM voltage maps)
+            % Nr = 2 if reference provided (two rows: DMv maps, then difference maps)
             Nr = 1 + ~isempty(refDMv);
             if isempty(hfig),
                 hfig = figure_mxn(Nr,S.Ndm);
             else
                 figure(hfig);
             end
-            
+
+            % Initialize outputs
             rmsdDMv = zeros(1,S.Ndm);
+            cdDMv = cell(1,S.Ndm);
+
             for idm = 1:S.Ndm,
 
-                % plot S DMv
+                % First row: plot DM voltage maps (always created)
+                % Subplot indices 1:S.Ndm (e.g., for 2 DMs: subplots 1, 2)
                 hax(idm) = subplot(Nr, S.Ndm, idm);
                 imageschcit(0, 0, DMv{idm}),
                 colorbartitle('Vmu')
                 title(strDM{idm})
                 set(gca, 'ydir', cYdir{idm}, 'xdir', cXdir{idm})
-                
-                % if Ref not defined:
-                if isempty(refDMv) || isempty(refDMv{idm})
-                    refDMv{idm} = zeros(size(DMv{idm}));
+
+                % Second row: plot difference maps (only if reference provided)
+                % Subplot indices (S.Ndm+1):2*S.Ndm (e.g., for 2 DMs: subplots 3, 4)
+                if Nr > 1 && ~isempty(refDMv) && ~isempty(refDMv{idm})
+                    hax(idm+S.Ndm) = subplot(Nr, S.Ndm, idm+S.Ndm);
+
+                    % Calculate difference: current DMv - reference DMv
+                    dDMv = DMv{idm} - refDMv{idm};
+                    rmsdDMv(idm) = rms(dDMv(abs(dDMv)>0));
+
+                    % Display difference map
+                    imageschcit(0, 0, dDMv)
+                    colorbartitle('Vmu')
+                    title(['\Delta ' strRefDM{idm} ', ' num2str(rmsdDMv(idm),'%.4f') 'V rms'])
+                    set(gca, 'ydir', cYdir{idm}, 'xdir', cXdir{idm})
+
+                    % Save for output metrics
+                    cdDMv{idm} = dDMv;
                 end
-
-                hax(idm+S.Ndm) = subplot(Nr, S.Ndm, idm+S.Ndm);
-
-                dDMv = DMv{idm} - refDMv{idm};
-                rmsdDMv(idm) = rms(dDMv(abs(dDMv)>0));
-
-                imageschcit(0, 0, dDMv)
-                colorbartitle('Vmu')
-                title(['\Delta ' strRefDM{idm} ', ' num2str(rmsdDMv(idm),'%.4f') 'V rms'])
-                set(gca, 'ydir', cYdir{idm}, 'xdir', cXdir{idm})
-
-                % save
-                cdDMv{idm} = dDMv;
                 
             end % for idm
             
@@ -2882,18 +2980,20 @@ classdef CRunData < handle & CConstants
                 elseif range(reshape([cdDMv{:}],[],1)) > 0,
                     aclim = AutoClim([cdDMv{:}],'symmetric',true);
                     set(hax(S.Ndm+1:end),'clim',aclim);
-                end                
+                end
             end % refDMv
-            
+
+            % Add supertitle if provided
+            if ~isempty(supertitle_str)
+                sgtitle(supertitle_str);
+            end
+
             sMetrics = struct(...
                 'type', 'DMv' ...
                 ,'rmsdDMv', rmsdDMv ...
                 ,'dDMv', {cdDMv} ... % {} so that the cell array is assigned to one struct
                 );
-            
-            %             fprintf('rms dDMv1 = %.3f Vmu\n',rmsdDMv1);
-            %             fprintf('rms dDMv2 = %.3f Vmu\n',rmsdDMv2);
-            %
+           
         end % DisplayDMv
         
         function [hfig, hax] = DisplayDMvProbe(S, varargin)
@@ -2963,6 +3063,10 @@ classdef CRunData < handle & CConstants
             
             if isempty(S.ImCube),
                 S.ReadImageCube;
+                % check that DelProbes images exist
+                if isempty(S.ImCubeDelProb)
+                    error('DisplayImCubeDelProbes: ImCueDelProb is emtpy.');
+                end
             end
             
             if ~exist('iwv','var') || isempty(iwv),

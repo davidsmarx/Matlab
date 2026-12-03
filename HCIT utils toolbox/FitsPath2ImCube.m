@@ -127,12 +127,15 @@ for ii = 1:Nf
     end
     
     % always get timestamp
-    %datetmp = FitsGetKeywordVal(finfo.PrimaryData.Keywords, 'DATE');
-    %dateval(ii) = datetime(datetmp, 'TimeZone', 'local', 'InputFormat', 'yyyy-MM-dd''T''HH:mm:ss');
-    datetmp = finfo.FileModDate;
-    dateval(ii) = datetime(datetmp, 'TimeZone', 'local');
-
-    
+    datetmp = FitsGetKeywordVal(finfo.PrimaryData.Keywords, 'DATE');
+    if isempty(datetmp)
+        datetmp = finfo.FileModDate;
+    end
+    if ~isempty(datetmp)
+        dateval(ii) = datetime(datetmp, 'TimeZone', 'local', 'InputFormat', 'yyyy-MM-dd''T''HH:mm:ss');
+    else
+        dateval(ii) = 0;
+    end
     
 end
 % remove skipped
