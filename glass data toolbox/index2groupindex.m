@@ -5,9 +5,10 @@ function [group_index, Sout] = index2groupindex(Sin, lami)
 % Sin.index
 %
 % lami = wavelength grid for calculating output
-
-unitsdefinitions;
-constants;
+% 
+% unitsdefinitions;
+% constants;
+C = 299792458;
 
 if isfield(Sin,'wavelength'),
     % optical frequency from the table:
