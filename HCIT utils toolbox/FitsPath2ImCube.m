@@ -132,7 +132,7 @@ for ii = 1:Nf
         datetmp = finfo.FileModDate;
     end
     if ~isempty(datetmp)
-        dateval(ii) = datetime(datetmp, 'TimeZone', 'local', 'InputFormat', 'yyyy-MM-dd''T''HH:mm:ss');
+        dateval(ii) = datetime(datetmp, 'TimeZone', 'local'); %, 'InputFormat', 'yyyy-MM-dd''T''HH:mm:ss');
     else
         dateval(ii) = 0;
     end
