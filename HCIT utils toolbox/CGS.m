@@ -19,6 +19,7 @@ classdef CGS < handle
     %                     case 'cgi_fft'
     %                     case 'cgi_tvac'
     %                     case 'omc_epic'
+    %                     case 'cgi_flight'
     %
     % read reduced results from gs phase retrieval
     %
@@ -317,6 +318,56 @@ classdef CGS < handle
                     
                     wavelength_kwd = 'lam';
                     
+                case 'cgi_flight'
+                    
+                    % scp reduced files from yzma to local
+                    % first make local folder
+                    base_name = ['pr_' num2str(gsnum, '%06d')];
+                    local_path = PathTranslator('~/WFIRST/In_flight/pr/reduced/');
+                    if ~exist(fullfile(local_path, base_name), 'dir')
+                        % get the pr data package from vmromanctc
+                        % this requires login with tunnel, 
+                        % ssh -L 8000:127.0.0.1:8000 dmarx@vmromanctc.ipac.caltech.edu
+                        % see notes in OneNote: "IPAC CTC" -> "Grafana IPAC"
+                        url = ['https://127.0.0.1:8000/flight/pr/' num2str(gsnum, '%06d') '.zip'];
+                        try
+                            options = weboptions('CertificateFilename', '');
+                            zip_fn = websave(fullfile(local_path, [base_name '.zip']), url, options);
+                        catch ME
+
+                            % In MATLAB, the MException object’s .message property is read-only, so you cannot directly modify it.
+                            % If you want to "add text" to the message, you need to create a new MException object with your custom message and optionally rethrow it or handle it.
+                            % Here’s a complete example showing how to catch an exception, append text to its message, and rethrow:
+                            % Matlabtry
+                            % Append custom text to the original message
+                            newMsg = sprintf('%s\n Check tunnel: ssh -L 8000:127.0.0.1:8000 dmarx@vmromanctc.ipac.caltech.edu', ME.message);
+    
+                            % Create a new MException with the same ID but updated message
+                            newME = MException(ME.identifier, newMsg);
+    
+                            % Optionally, copy the original stack trace
+                            newME = addCause(newME, ME);
+    
+                            % rethrow the modified exception
+                            throw(newME);
+                            % Key Points:
+                            %
+                            % ME.message is immutable — you must create a new MException.
+                            % addCause lets you preserve the original exception details.
+                            % You can display the new message or throw it to propagate the error.
+                        end
+
+                        list_fn = unzip(zip_fn, fullfile(local_path, base_name));
+                    
+                    end % if ~exist()
+
+                    % else
+                    % apparently this reduced data already transferred
+                    
+                    bn = fullfile(local_path, base_name, filesep);
+                    
+                    wavelength_kwd = 'lam';
+
                 otherwise
                     % do nothing, bn is explicit, check that it is
                     % valid path
