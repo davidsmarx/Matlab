@@ -19,6 +19,7 @@ classdef CGS < handle
     %                     case 'cgi_fft'
     %                     case 'cgi_tvac'
     %                     case 'omc_epic'
+    %                     case 'cgi_flight'
     %
     % read reduced results from gs phase retrieval
     %

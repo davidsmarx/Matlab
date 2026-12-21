@@ -361,12 +361,12 @@ classdef CEFCReport < handle
 
             S = R.S;
             if ~exist('itnum_compare1', 'var') || isempty(itnum_compare1)
-                itnum_compare1 = S(end).iter - 8;
+                itnum_compare1 = max(1, S(end).iter - 8);
             end
             if ~exist('itnum_compare2', 'var') || isempty(itnum_compare2)
-                itnum_compare2 = S(end).iter - 4;
+                itnum_compare2 = max(2, S(end).iter - 4);
             end
-
+            
             [hfig_cmp, ~, sImageCompareData] = R.PlotCompareNormInt(itnum_compare1, itnum_compare2, varargin{:});
 
             % bug fix: always save an image too, not just the .mat, when

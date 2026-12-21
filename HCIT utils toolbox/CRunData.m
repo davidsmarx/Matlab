@@ -1027,26 +1027,30 @@ classdef CRunData < handle & CConstants
         function [hfig, hax, sImageCubeData] = DisplayImCubeImage(S, varargin)
             % [hfig, him, Im] = DisplayImCubeImage(S)
             % [hfig, him, Im] = DisplayImCubeImage(S, imnum)
-            % 
+            %
             % raw camera images, adjusted for photometry and dark
             % these are the images from rundir/*.fits.gz
             %
             % display all, imnum, in an ImageCube
-            % 
+            %
             % Options:
             %   CheckOption('scale', 'log', varargin{:}); % 'linear', 'log'
             %   CheckOption('imnum', [], varargin{:});
             %   CheckOption('fTitleStr', @(isl) ['Iter #' num2str(S.iter) ', Image #' num2str(imnumlist(isl))]);
+            %   CheckOption('xlim', S.XlimDefault, varargin{:}); % lam/D
+            %   CheckOption('ylim', S.YlimDefault, varargin{:}); % lam/D
             %
             % and varargin passed to ImageCube
-            
+
             logscale = CheckOption('scale', 'log', varargin{:}); % 'linear', 'log'
             imnumlist = CheckOption('imnum', [], varargin{:});
-            
+            xlim = CheckOption('xlim', S.XlimDefault, varargin{:});
+            ylim = CheckOption('ylim', S.YlimDefault, varargin{:});
+
             if isempty(S.ImCube),
                 S.ReadImageCube;
             end
-            
+
             % make image cube
             imcube = shiftdim(S.ImCube,2);
             [Nsl, nr, nc] = size(imcube);
@@ -1055,7 +1059,7 @@ classdef CRunData < handle & CConstants
             end
             imcube = imcube(imnumlist,:,:);
             fTitleStr = CheckOption('fTitleStr', @(isl) ['Iter #' num2str(S.iter) ', Image #' num2str(imnumlist(isl))], varargin{:});
-        
+
             % scale
             switch logscale
                 case 'linear'
@@ -1066,12 +1070,17 @@ classdef CRunData < handle & CConstants
                 otherwise
                     error(['unknown scale ' logscale]);
             end
-            
+
+            % x, y grid in lam/D, same convention as DisplayImCubeUnProb
+            [x, y] = CreateGrid([nr nc], 1./S.ppl0);
+
             figure;
-            [hfig, hax, sImageCubeData] = ImageCube(imcube, imnumlist, 'fTitleStr', fTitleStr, varargin{:});
+            [hfig, hax, sImageCubeData] = ImageCube(imcube, imnumlist, 'x', x, 'y', y, 'xlim', xlim, 'ylim', ylim, 'fTitleStr', fTitleStr, varargin{:});
+            xlabel('\lambda / D')
+            ylabel('\lambda / D')
             set(hax,'clim',clim)
             colorbar
-            
+
         end % DisplayImCubeImage
         
         function [hfig, hax, sHistData] = DisplayImCubeHistogram(S, varargin)
