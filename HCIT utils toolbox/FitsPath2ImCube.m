@@ -117,8 +117,14 @@ for ii = 1:Nf
     %     if any(cellfun(@isempty,ctmp)),
     %         ctmp{isempty(ctmp)} = nan;
     %     end
-    hdrkwdval(ii,:) = [ctmp{:}];
-    %hdrkwdval(ii,:) = 1;
+    for ikwd = 1:length(hdrkwd)
+        vtmp = ctmp{ikwd};
+        if isnumeric(vtmp) && isscalar(vtmp)
+            hdrkwdval(ii, ikwd) = vtmp;
+        else
+            hdrkwdval(ii, ikwd) = NaN;
+        end
+    end
     
     % always get exposure time
     texptmp = FitsGetKeywordVal(finfo.PrimaryData.Keywords, 'EXPTIME');
@@ -128,7 +134,7 @@ for ii = 1:Nf
     
     % always get timestamp
     datetmp = FitsGetKeywordVal(finfo.PrimaryData.Keywords, 'DATE');
-    if ~isempty(datetmp)
+    if ~isempty(datetmp) && length(datetmp) == 21
         dateval(ii) = datetime(datetmp, 'TimeZone', 'local', 'InputFormat', 'yyyy-MM-dd''T''HH:mm:ss');
     else
         dateval(ii) = 0;
